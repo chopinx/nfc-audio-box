@@ -35,7 +35,11 @@ class AudioStorage @Inject constructor(
         File(context.filesDir, AUDIO_SUBDIR).apply { mkdirs() }
     }
 
-    /** Copy a SAF content URI into app-private storage and persist a row. */
+    /**
+     * Copy a SAF content URI into app-private storage and persist a row. If anything past
+     * the file-creation point throws (partial copy, probe failure, DB insert failure), the
+     * on-disk file is removed so a failed import never leaves an orphan.
+     */
     suspend fun import(contentUri: Uri): AudioFile = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
         val displayName = queryDisplayName(resolver, contentUri) ?: "Untitled"
@@ -43,21 +47,26 @@ class AudioStorage @Inject constructor(
         val id = UUID.randomUUID().toString()
         val target = File(audioDir, "$id.$extension")
 
-        resolver.openInputStream(contentUri)?.use { input ->
-            target.outputStream().use { output -> input.copyTo(output) }
-        } ?: throw IllegalStateException("Could not open input stream for $contentUri")
+        try {
+            resolver.openInputStream(contentUri)?.use { input ->
+                target.outputStream().use { output -> input.copyTo(output) }
+            } ?: throw IllegalStateException("Could not open input stream for $contentUri")
 
-        val durationMs = probeDurationMs(target)
-        val entity = AudioFile(
-            id = id,
-            displayName = displayName,
-            storageUri = target.toUri().toString(),
-            source = Source.IMPORTED,
-            durationMs = durationMs,
-            createdAt = System.currentTimeMillis(),
-        )
-        audioFileDao.insert(entity)
-        entity
+            val durationMs = probeDurationMs(target)
+            val entity = AudioFile(
+                id = id,
+                displayName = displayName,
+                storageUri = target.toUri().toString(),
+                source = Source.IMPORTED,
+                durationMs = durationMs,
+                createdAt = System.currentTimeMillis(),
+            )
+            audioFileDao.insert(entity)
+            entity
+        } catch (t: Throwable) {
+            target.delete()
+            throw t
+        }
     }
 
     /** Delete the on-disk bytes and the DB row (which cascades any tag mappings). */

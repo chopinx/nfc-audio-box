@@ -20,7 +20,13 @@ interface AudioFileDao {
     @Query("SELECT * FROM audio_files WHERE id = :id")
     suspend fun findById(id: String): AudioFile?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    /**
+     * Inserts a new [AudioFile]. Uses [OnConflictStrategy.ABORT] (Room's default): a UUID
+     * collision throws instead of replacing, because `tag_mappings` `ON DELETE CASCADE` would
+     * silently destroy every mapping pointing at the existing row before re-inserting. Use
+     * [update] for legitimate mutations.
+     */
+    @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(audioFile: AudioFile)
 
     @Update
