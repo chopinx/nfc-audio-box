@@ -35,6 +35,8 @@ import dagger.hilt.android.AndroidEntryPoint
  *
  * Audio focus is requested on every [play] and abandoned on [stop] / playback completion.
  * `AUDIOFOCUS_LOSS_TRANSIENT` pauses (keep position so we can resume); permanent loss stops.
+ * `AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK` is treated as a hard pause: a half-volume mid-story
+ * is more distracting for a toddler than a brief pause + resume.
  *
  * Wake lock is held only while audio is actually playing — released on stop, completion, or
  * transient pause — so an idle service doesn't drain battery.
@@ -50,6 +52,7 @@ class PlaybackService : Service(), PlaybackEngine {
 
     private var currentTitle: String? = null
     private var hasAudioFocus = false
+    private var notificationState: NotificationState = NotificationState.IDLE
 
     private val binder = LocalBinder()
 
@@ -102,8 +105,12 @@ class PlaybackService : Service(), PlaybackEngine {
         player.prepare()
         player.playWhenReady = true
 
-        if (!wakeLock.isHeld) wakeLock.acquire(WAKE_LOCK_TIMEOUT_MS)
-        updateNotification(playing = true)
+        // Refresh the wake lock on every play so a long session doesn't drift past the
+        // first acquire. We use no explicit timeout: lifetime is bounded by paired
+        // release() calls in stop / completion / error / transient-loss / onDestroy.
+        if (wakeLock.isHeld) wakeLock.release()
+        wakeLock.acquire()
+        updateNotification(NotificationState.PLAYING)
     }
 
     override fun stop() {
@@ -112,7 +119,7 @@ class PlaybackService : Service(), PlaybackEngine {
         currentTitle = null
         if (wakeLock.isHeld) wakeLock.release()
         releaseAudioFocus()
-        updateNotification(playing = false)
+        updateNotification(NotificationState.IDLE)
     }
 
     // --- ExoPlayer lifecycle hooks ------------------------------------------------------
@@ -123,7 +130,7 @@ class PlaybackService : Service(), PlaybackEngine {
                 if (wakeLock.isHeld) wakeLock.release()
                 releaseAudioFocus()
                 currentTitle = null
-                updateNotification(playing = false)
+                updateNotification(NotificationState.IDLE)
             }
         }
 
@@ -132,7 +139,7 @@ class PlaybackService : Service(), PlaybackEngine {
             if (wakeLock.isHeld) wakeLock.release()
             releaseAudioFocus()
             currentTitle = null
-            updateNotification(playing = false)
+            updateNotification(NotificationState.IDLE)
         }
     }
 
@@ -145,13 +152,16 @@ class PlaybackService : Service(), PlaybackEngine {
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                // Hard pause for both flavors of transient loss — see class KDoc.
                 player.playWhenReady = false
                 if (wakeLock.isHeld) wakeLock.release()
+                updateNotification(NotificationState.PAUSED)
             }
             AudioManager.AUDIOFOCUS_GAIN -> {
                 if (player.mediaItemCount > 0) {
                     player.playWhenReady = true
-                    if (!wakeLock.isHeld) wakeLock.acquire(WAKE_LOCK_TIMEOUT_MS)
+                    if (!wakeLock.isHeld) wakeLock.acquire()
+                    updateNotification(NotificationState.PLAYING)
                 }
             }
         }
@@ -199,7 +209,7 @@ class PlaybackService : Service(), PlaybackEngine {
     }
 
     private fun startForegroundIdle() {
-        val notification = buildNotification(playing = false)
+        val notification = buildNotification(NotificationState.IDLE)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
                 NOTIFICATION_ID,
@@ -211,15 +221,19 @@ class PlaybackService : Service(), PlaybackEngine {
         }
     }
 
-    private fun updateNotification(playing: Boolean) {
-        notificationManager.notify(NOTIFICATION_ID, buildNotification(playing))
+    private fun updateNotification(state: NotificationState) {
+        notificationState = state
+        notificationManager.notify(NOTIFICATION_ID, buildNotification(state))
     }
 
-    private fun buildNotification(playing: Boolean): Notification {
-        val text = if (playing) {
-            getString(R.string.playback_notification_playing, currentTitle ?: "")
-        } else {
-            getString(R.string.playback_notification_idle)
+    private fun buildNotification(state: NotificationState): Notification {
+        val text = when (state) {
+            NotificationState.PLAYING ->
+                getString(R.string.playback_notification_playing, currentTitle ?: "")
+            NotificationState.PAUSED ->
+                getString(R.string.playback_notification_paused, currentTitle ?: "")
+            NotificationState.IDLE ->
+                getString(R.string.playback_notification_idle)
         }
         val contentIntent = PendingIntent.getActivity(
             this,
@@ -237,12 +251,11 @@ class PlaybackService : Service(), PlaybackEngine {
             .build()
     }
 
+    private enum class NotificationState { IDLE, PLAYING, PAUSED }
+
     companion object {
         private const val CHANNEL_ID = "playback"
         private const val NOTIFICATION_ID = 1001
         private const val WAKE_LOCK_TAG = "NfcAudioBox::Playback"
-        // Cap at 1h so a stuck wake lock can't drain the battery indefinitely. Real audio
-        // files in this app are seconds-to-minutes; the cap is a safety net, not a budget.
-        private const val WAKE_LOCK_TIMEOUT_MS = 60L * 60L * 1000L
     }
 }

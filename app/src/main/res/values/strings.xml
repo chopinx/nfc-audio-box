@@ -6,4 +6,5 @@
     <string name="playback_channel_description">Foreground playback notification.</string>
     <string name="playback_notification_idle">Idle</string>
     <string name="playback_notification_playing">Playing: %1$s</string>
+    <string name="playback_notification_paused">Paused: %1$s</string>
 </resources>

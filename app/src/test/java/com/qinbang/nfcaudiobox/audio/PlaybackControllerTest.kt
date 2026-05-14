@@ -116,17 +116,33 @@ class PlaybackControllerTest {
     }
 
     @Test
-    fun disconnect_clearsCachedEngine() {
+    fun disconnect_recoversByRebinding_andRoutesNextPlayThroughNewEngine() {
         val harness = newHarness()
-        val engine = mockk<PlaybackEngine>(relaxed = true)
+        val firstEngine = mockk<PlaybackEngine>(relaxed = true)
         harness.controller.play(audio)
-        harness.connection.captured.onServiceConnected(null, mockBinder(engine))
+        harness.connection.captured.onServiceConnected(null, mockBinder(firstEngine))
 
+        // Service is killed by memory pressure / crash. Phase 4 (NFC) cannot tolerate
+        // silent queueing here — the controller must re-bind on the next play().
         harness.connection.captured.onServiceDisconnected(null)
-        harness.controller.play(audio)
+        val laterAudio = audio.copy(id = "id-2", displayName = "Story")
+        harness.controller.play(laterAudio)
 
-        // Only the pre-disconnect call landed; the post-disconnect one is queued.
-        verify(exactly = 1) { engine.play(audio) }
+        // Two binds: one for the original session, one to recover from disconnect.
+        verify(exactly = 2) {
+            harness.context.bindService(
+                any<Intent>(), any<ServiceConnection>(), Context.BIND_AUTO_CREATE,
+            )
+        }
+        verify(exactly = 2) { harness.context.startForegroundService(any()) }
+
+        // The post-disconnect play() routes through the new engine after reconnect.
+        val secondEngine = mockk<PlaybackEngine>(relaxed = true)
+        harness.connection.captured.onServiceConnected(null, mockBinder(secondEngine))
+        verify(exactly = 1) { secondEngine.play(laterAudio) }
+        verify(exactly = 0) { secondEngine.play(audio) }
+        // First engine isn't poked after it was lost.
+        verify(exactly = 1) { firstEngine.play(audio) }
     }
 
     // --- Test plumbing ------------------------------------------------------------------

@@ -18,7 +18,14 @@ import javax.inject.Singleton
  * Owns the binding lifecycle. The first [play] triggers `startForegroundService` + `bindService`;
  * after that the service stays foreground for the whole app session and we just route commands
  * through the cached [PlaybackEngine]. If a [play] arrives before the binder is ready, we stash
- * the request in [pendingPlay] and it fires from [ServiceConnection.onServiceConnected].
+ * the request in [pendingPlay] and it fires from [ServiceConnection.onServiceConnected]. After
+ * a service disconnect (memory pressure / process kill) the next [play] re-binds.
+ *
+ * **Threading contract:** all public methods must be invoked from the main thread. The
+ * `ServiceConnection` callbacks are also delivered on main (no Handler is passed to
+ * [Context.bindService]), so the mutable state ([engine], [pendingPlay], [bound]) is
+ * single-threaded by construction. Phase 4's NFC reader-mode callback fires on a binder
+ * thread — its caller is responsible for dispatching back to main before invoking [play].
  */
 @Singleton
 class PlaybackController @Inject constructor(
@@ -39,10 +46,12 @@ class PlaybackController @Inject constructor(
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
-            // Process death of the service is unexpected for an in-process foreground
-            // service, but if it happens we drop the cached engine so the next play()
-            // re-binds.
+            // Service is gone (memory-pressure kill / crash). Drop both the cached
+            // engine *and* the bound flag so the next play() re-binds — otherwise
+            // ensureStartedAndBound would short-circuit forever and every subsequent
+            // tag scan would silently queue into pendingPlay with no rebind ever.
             engine = null
+            bound = false
         }
     }
 
@@ -58,9 +67,8 @@ class PlaybackController @Inject constructor(
 
     fun stop() {
         engine?.stop()
-        // Don't drop the pending request — if play arrived first and we're still binding,
-        // honor it. A user-initiated stop while still binding is vanishingly rare; just
-        // forget the queued play in that case.
+        // Drop the pending request too: if the parent stops, they want it stopped, not
+        // eventually-played once binding completes.
         pendingPlay = null
     }
 
