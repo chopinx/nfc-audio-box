@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Used by Android <= 11 (API 30) for Auto Backup. Excludes the Room database and the
+    audio files directory so user-imported audio + tag mappings never go to Google's cloud.
+    Design §2 explicitly excludes cloud backup.
+-->
+<full-backup-content>
+    <exclude domain="database" path="nfc_audio_box.db" />
+    <exclude domain="database" path="nfc_audio_box.db-shm" />
+    <exclude domain="database" path="nfc_audio_box.db-wal" />
+    <exclude domain="file" path="audio/" />
+</full-backup-content>

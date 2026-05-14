@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Used by Android 12+ (API 31+) for cloud backup and device-to-device transfer.
+    Excludes the Room database and audio files from both. Design §2 excludes cloud backup;
+    the device-transfer rules mirror it for consistency.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="database" path="nfc_audio_box.db" />
+        <exclude domain="database" path="nfc_audio_box.db-shm" />
+        <exclude domain="database" path="nfc_audio_box.db-wal" />
+        <exclude domain="file" path="audio/" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="database" path="nfc_audio_box.db" />
+        <exclude domain="database" path="nfc_audio_box.db-shm" />
+        <exclude domain="database" path="nfc_audio_box.db-wal" />
+        <exclude domain="file" path="audio/" />
+    </device-transfer>
+</data-extraction-rules>
