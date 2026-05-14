@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">NFC Audio Box</string>
+
+    <string name="playback_channel_name">Playback</string>
+    <string name="playback_channel_description">Foreground playback notification.</string>
+    <string name="playback_notification_idle">Idle</string>
+    <string name="playback_notification_playing">Playing: %1$s</string>
 </resources>

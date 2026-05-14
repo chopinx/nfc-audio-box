@@ -34,6 +34,11 @@
             </intent-filter>
         </activity>
 
+        <service
+            android:name=".audio.PlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
     </application>
 
 </manifest>
