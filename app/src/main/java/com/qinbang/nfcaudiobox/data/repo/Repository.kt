@@ -6,7 +6,6 @@ import com.qinbang.nfcaudiobox.data.db.MappingDao
 import com.qinbang.nfcaudiobox.data.db.TagMapping
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Single public surface over the Room DAOs. The UI never touches DAOs directly.
@@ -14,7 +13,6 @@ import javax.inject.Singleton
  * Audio file lifecycle (insert/delete) is owned by [com.qinbang.nfcaudiobox.data.storage.AudioStorage]
  * because deleting an [AudioFile] without also deleting its on-disk bytes leaves orphans.
  */
-@Singleton
 class Repository @Inject constructor(
     private val audioFileDao: AudioFileDao,
     private val mappingDao: MappingDao,

@@ -6,6 +6,7 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
+import androidx.core.net.toFile
 import androidx.core.net.toUri
 import com.qinbang.nfcaudiobox.data.db.AudioFile
 import com.qinbang.nfcaudiobox.data.db.AudioFileDao
@@ -71,7 +72,7 @@ class AudioStorage @Inject constructor(
 
     /** Delete the on-disk bytes and the DB row (which cascades any tag mappings). */
     suspend fun delete(audioFile: AudioFile) = withContext(Dispatchers.IO) {
-        Uri.parse(audioFile.storageUri).path?.let { File(it).delete() }
+        audioFile.storageUri.toUri().toFile().delete()
         audioFileDao.delete(audioFile)
     }
 
@@ -90,6 +91,7 @@ class AudioStorage @Inject constructor(
         return MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: DEFAULT_EXTENSION
     }
 
+    // Returns 0L for both "could not probe" and "0-length file"; UI treats both as unknown duration.
     private fun probeDurationMs(file: File): Long = MediaMetadataRetriever().use { mmr ->
         runCatching {
             mmr.setDataSource(file.absolutePath)
@@ -97,6 +99,7 @@ class AudioStorage @Inject constructor(
         }.getOrElse { 0L }
     }
 
+    // Custom inline use(): MediaMetadataRetriever only became AutoCloseable in API 29, but min SDK is 26.
     private inline fun <T> MediaMetadataRetriever.use(block: (MediaMetadataRetriever) -> T): T =
         try { block(this) } finally { release() }
 
