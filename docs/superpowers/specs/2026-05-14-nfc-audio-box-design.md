@@ -30,7 +30,7 @@ This is a personal project; the target user is the parent who configures it and 
 | Audio storage | Copied into app-private storage on import | Mappings survive the parent moving/deleting the original files. Survives reinstall-from-backup later. |
 | Always-on strategy | Screen always on, dimmed; foreground service for audio; auto-launch on boot | Required because Android NFC reader mode needs a foreground activity with the screen on. |
 | Min SDK | API 26 (Android 8) | Covers ~95% of in-use devices, allows modern APIs. |
-| Target SDK | API 35 (Android 15) | Latest stable. |
+| Target SDK | API 36 (Android 16) | Latest stable available on the build host. (Originally specced as API 35; bumped to 36 because that's what the Android Studio installer brought in. No functional impact for v1.) |
 
 ## 4. Architecture
 
@@ -218,7 +218,7 @@ No CI for v1. Local `./gradlew test connectedAndroidTest` is the loop.
 **Software:**
 - Android Studio (latest stable, Koala / Ladybug era)
 - JDK 17 (Android Gradle Plugin 8.x)
-- Min SDK 26, Target SDK 35
+- Min SDK 26, Target SDK 36
 - Libraries: Jetpack Compose, Media3 (ExoPlayer), Room, Hilt (DI), Kotlin Coroutines + Flow
 
 **Hardware:**
