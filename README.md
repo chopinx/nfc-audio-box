@@ -4,15 +4,17 @@ A native Android app that turns a phone-in-a-box into a baby/toddler audio toy. 
 
 ## Status
 
-Phase 1 — project scaffold. Empty Compose shell with all permissions declared and DI/DB/audio dependencies wired in build files. No features implemented yet.
+**Phases 1–3 complete.** The data layer persists `AudioFile` and `TagMapping` rows with file-on-disk lifecycle pinned to DB rows; the foreground playback service handles audio focus, wake lock, and notification state for `IDLE` / `PLAYING` / `PAUSED`.
 
-See `docs/superpowers/specs/2026-05-14-nfc-audio-box-design.md` for the full design and `docs/superpowers/specs/2026-05-14-nfc-audio-box-phase-plan.md` for the phased rollout.
+**Phases 4–6 remaining** (NFC reader, recording, UI, always-on, real-device E2E). See [`docs/STATUS.md`](docs/STATUS.md) for the detailed remaining-work plan.
+
+For the original scope, see `docs/superpowers/specs/2026-05-14-nfc-audio-box-design.md` (design) and `docs/superpowers/specs/2026-05-14-nfc-audio-box-phase-plan.md` (phase rollout).
 
 ## Build
 
 Requirements:
 - JDK 17
-- Android SDK with platform-tools, build-tools, and platform 35 installed
+- Android SDK with platform-tools, build-tools, and platform 36 installed
 - Set `ANDROID_HOME` (or create `local.properties` with `sdk.dir=/path/to/Android/sdk`)
 
 ```sh
@@ -49,7 +51,7 @@ gradle.properties                 JVM args, AndroidX flags
 | Kotlin | 2.0.21 |
 | Gradle | 8.10.2 |
 | min SDK | 26 (Android 8.0) |
-| target / compile SDK | 35 (Android 15) |
+| target / compile SDK | 36 (Android 16) |
 | Java | 17 |
 
 Library versions are pinned in `gradle/libs.versions.toml`.
